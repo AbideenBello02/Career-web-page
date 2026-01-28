@@ -54,108 +54,95 @@ export const certifications = [
 export const pythonProjects = [
   {
     id: 1,
-    category: "Network Automation",
-    title: "Network Device Configuration Backup",
-    description: "Automates SSH connection to network devices and backs up running configurations",
-    code: `import paramiko
-import datetime
-import os
+    category: "Basic Python",
+    title: "Web Scraping with BeautifulSoup",
+    description: "Extract top articles from Hacker News and movie rankings from Empire Online",
+    code: `from bs4 import BeautifulSoup
+import requests
 
-def backup_device_config(host, username, password, device_type):
-    """
-    Connect to network device via SSH and backup configuration
-    """
-    try:
-        # Create SSH client
-        client = paramiko.SSHClient()
-        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-        
-        # Connect to device
-        client.connect(host, username=username, password=password)
-        
-        # Execute show running-config command
-        if device_type == 'cisco':
-            stdin, stdout, stderr = client.exec_command('show running-config')
-        elif device_type == 'juniper':
-            stdin, stdout, stderr = client.exec_command('show configuration')
-        
-        config = stdout.read().decode()
-        
-        # Save to file with timestamp
-        timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
-        filename = f"backup_{host}_{timestamp}.txt"
-        
-        with open(filename, 'w') as f:
-            f.write(config)
-        
-        print(f"Backup saved: {filename}")
-        client.close()
-        return True
-        
-    except Exception as e:
-        print(f"Error: {str(e)}")
-        return False
+# Scrape Hacker News
+response = requests.get("https://news.ycombinator.com/")
+html_page = response.text
+soup = BeautifulSoup(html_page, "html.parser")
 
-# Usage
-backup_device_config('192.168.1.1', 'admin', 'password', 'cisco')`,
-    tags: ["SSH", "Paramiko", "Network", "Automation"]
+# Get top article
+link = soup.select(selector=".titleline")[0]
+article_text = link.getText()
+article_link = link.get("href")
+
+# Get upvotes
+upvote = soup.find_all(name="span", class_="score")
+all_upvotes = [int(vote.getText().split()[0]) for vote in upvote]
+max_upvote = max(all_upvotes)
+max_index = all_upvotes.index(max_upvote)
+
+print(f"Top Article: {article_text}")
+print(f"Upvotes: {max_upvote}")
+
+# Scrape movie rankings
+response_movies = requests.get(
+    "https://web.archive.org/web/20200518073855/"
+    "https://www.empireonline.com/movies/features/best-movies-2/"
+)
+data = response_movies.text
+soup = BeautifulSoup(data, "html.parser")
+
+titles = soup.find_all(name="h3", class_="title")
+movie_list = [title.text for title in titles][::-1]
+
+# Save to file
+with open("movies.txt", 'a') as file:
+    for item in movie_list:
+        x = item.split(" ", 1)
+        file.write(x[1] + "\\n")`,
+    tags: ["BeautifulSoup", "Web Scraping", "Requests", "HTML Parsing"]
   },
   {
     id: 2,
-    category: "Network Automation",
-    title: "VLAN Configuration Script",
-    description: "Automated VLAN creation and port assignment across multiple switches",
-    code: `from netmiko import ConnectHandler
+    category: "Basic Python",
+    title: "Amazon Price Tracker with Email Alerts",
+    description: "Monitor Amazon product prices and send email notifications when price drops",
+    code: `from bs4 import BeautifulSoup
+import requests
+import smtplib
 
-def configure_vlans(device_ip, username, password, vlan_config):
-    """
-    Configure VLANs on Cisco switch
-    vlan_config: dict with VLAN ID and name
-    """
-    device = {
-        'device_type': 'cisco_ios',
-        'ip': device_ip,
-        'username': username,
-        'password': password,
-    }
-    
-    try:
-        # Connect to device
-        connection = ConnectHandler(**device)
-        connection.enable()
-        
-        # Configure VLANs
-        commands = []
-        for vlan_id, vlan_name in vlan_config.items():
-            commands.extend([
-                f'vlan {vlan_id}',
-                f'name {vlan_name}',
-                'exit'
-            ])
-        
-        output = connection.send_config_set(commands)
-        connection.save_config()
-        
-        print(f"VLANs configured successfully on {device_ip}")
-        print(output)
-        
-        connection.disconnect()
-        return True
-        
-    except Exception as e:
-        print(f"Configuration failed: {str(e)}")
-        return False
+my_email = "your_email@gmail.com"
+password = "your_app_password"
 
-# Example usage
-vlan_data = {
-    10: 'SALES',
-    20: 'ENGINEERING',
-    30: 'MANAGEMENT',
-    99: 'NATIVE_VLAN'
+url = "https://www.amazon.de/-/en/HUAWEI-AX3-Devices-Gigabit-Warranty/dp/B0922P1WQJ"
+
+header = {
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                  "AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/110.0.0.0 Safari/537.36",
+    "Accept-Language": "en-US,en;q=0.9,de;q=0.8"
 }
 
-configure_vlans('192.168.1.10', 'admin', 'cisco123', vlan_data)`,
-    tags: ["Netmiko", "VLAN", "Switch", "Configuration"]
+response = requests.get(url=url, headers=header)
+data = response.content
+
+soup = BeautifulSoup(data, "html.parser")
+
+# Extract price
+price_tag = soup.find(name="span", class_="a-price-whole")
+price = int(price_tag.text.replace(".", ""))
+
+# Extract product name
+product_name = soup.find("span", id="productTitle").get_text().strip()
+product_name = product_name.split(',')[0]
+
+# Send email if price drops
+if price < 35:
+    with smtplib.SMTP("smtp.gmail.com") as connection:
+        connection.starttls()
+        connection.login(user=my_email, password=password)
+        connection.sendmail(
+            from_addr=my_email,
+            to_addrs="recipient@gmail.com",
+            msg=f"Subject: Price Drop Alert for {product_name}\\n\\n"
+                f"The product price is now {price} euros."
+        )`,
+    tags: ["Web Scraping", "BeautifulSoup", "Email", "SMTP", "Automation"]
   },
   {
     id: 3,
