@@ -147,6 +147,173 @@ if price < 35:
   {
     id: 3,
     category: "Basic Python",
+    title: "Automated Birthday Wisher",
+    description: "Send personalized birthday emails automatically using CSV data and email templates",
+    code: `import random
+import pandas
+import smtplib
+import datetime
+
+my_email = "your_email@gmail.com"
+password = "your_app_password"
+
+# Get today's date
+today = datetime.datetime.now()
+today_month = today.month
+today_day = today.day
+today_tuple = (today_month, today_day)
+
+# Load birthday data from CSV
+birthday_data = pandas.read_csv("birthdays.csv")
+birthday_tuple = {
+    (data_row.month, data_row.day): data_row 
+    for (index, data_row) in birthday_data.iterrows()
+}
+
+# Check if today matches any birthday
+if today_tuple in birthday_tuple:
+    birthday_person = birthday_tuple[today_tuple]
+    
+    # Select random letter template
+    file_path = f"letter_templates/letter_{random.randint(1,3)}.txt"
+    with open(file_path) as file:
+        content = file.read()
+        message = content.replace("[NAME]", birthday_person.name)
+    
+    # Send birthday email
+    with smtplib.SMTP("smtp.gmail.com") as connection:
+        connection.starttls()
+        connection.login(user=my_email, password=password)
+        connection.sendmail(
+            from_addr=my_email,
+            to_addrs=birthday_person.email,
+            msg=f"Subject: Happy Birthday!\\n\\n{message}"
+        )
+    
+    print(f"Birthday email sent to {birthday_person.name}")`,
+    tags: ["Pandas", "Email Automation", "SMTP", "CSV", "DateTime"]
+  },
+  {
+    id: 4,
+    category: "Basic Python",
+    title: "Password Manager with GUI",
+    description: "Secure password generator and manager with search functionality using Tkinter",
+    code: `from tkinter import *
+from tkinter import messagebox
+import random
+import pyperclip
+import json
+
+# Password Generator
+def generate_password():
+    letters = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 
+               'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 
+               'y', 'z', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 
+               'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 
+               'W', 'X', 'Y', 'Z']
+    numbers = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+    symbols = ['!', '#', '$', '%', '&', '(', ')', '*', '+']
+    
+    password_list = (
+        [random.choice(letters) for _ in range(random.randint(8, 10))] +
+        [random.choice(symbols) for _ in range(random.randint(2, 4))] +
+        [random.choice(numbers) for _ in range(random.randint(2, 4))]
+    )
+    random.shuffle(password_list)
+    password = "".join(password_list)
+    
+    entry_3.delete(0, END)
+    entry_3.insert(0, password)
+    pyperclip.copy(password)
+
+# Save Password
+def save_password():
+    webpage = entry_1.get()
+    email = entry_2.get()
+    password = entry_3.get()
+    
+    new_details = {webpage: {"email": email, "password": password}}
+    
+    if webpage and email and password:
+        try:
+            with open("passwords.json", 'r') as file:
+                data = json.load(file)
+        except FileNotFoundError:
+            with open("passwords.json", 'w') as file:
+                json.dump(new_details, file, indent=4)
+        else:
+            data.update(new_details)
+            with open("passwords.json", 'w') as file:
+                json.dump(data, file, indent=4)
+        finally:
+            entry_1.delete(0, END)
+            entry_3.delete(0, END)
+    else:
+        messagebox.showwarning(title="Error", message="Please fill all fields")
+
+# Search Function
+def search():
+    website = entry_1.get()
+    try:
+        with open("passwords.json", 'r') as file:
+            data = json.load(file)
+    except FileNotFoundError:
+        messagebox.showinfo(title="Error", message="No data file found")
+    else:
+        if website in data:
+            messagebox.showinfo(
+                title=website,
+                message=f"Email: {data[website]['email']}\\n"
+                        f"Password: {data[website]['password']}"
+            )
+        else:
+            messagebox.showinfo(title="Error", message="No details found")`,
+    tags: ["Tkinter", "GUI", "JSON", "Password Security", "Pyperclip"]
+  },
+  {
+    id: 5,
+    category: "Basic Python",
+    title: "Weather Alert API Integration",
+    description: "Get real-time weather data using OpenWeatherMap API",
+    code: `import requests
+
+# Weather API parameters
+parameter = {
+    "lat": 48.573509,  # Passau, Germany latitude
+    "lon": 13.463970,  # Passau, Germany longitude
+    "appid": "your_api_key_here",
+    "units": "metric"
+}
+
+# Make API request
+response = requests.get(
+    "https://api.openweathermap.org/data/2.5/weather",
+    params=parameter
+)
+data = response.json()
+
+# Extract weather information
+if response.status_code == 200:
+    weather = data["weather"][0]["main"]
+    temp = data["main"]["temp"]
+    feels_like = data["main"]["feels_like"]
+    humidity = data["main"]["humidity"]
+    
+    print(f"Weather: {weather}")
+    print(f"Temperature: {temp}°C")
+    print(f"Feels like: {feels_like}°C")
+    print(f"Humidity: {humidity}%")
+    
+    # Check for rain
+    if weather == "Rain":
+        print("⚠️ Rain Alert! Don't forget your umbrella!")
+else:
+    print(f"Error: {data.get('message', 'Unknown error')}")`,
+    tags: ["API", "Requests", "Weather", "JSON", "OpenWeatherMap"]
+  },
+  {
+    id: 6,
+    category: "Basic Python",
     title: "FizzBuzz Implementation",
     description: "Classic FizzBuzz problem with multiple approaches",
     code: `def fizzbuzz_basic(n):
