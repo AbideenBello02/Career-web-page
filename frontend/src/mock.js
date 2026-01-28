@@ -747,5 +747,303 @@ item = {
 # db.insert_item('network_monitoring', item)
 # devices = db.query_items('network_monitoring', 'switch-001')`,
     tags: ["AWS", "DynamoDB", "NoSQL", "Boto3"]
+  },
+  {
+    id: 9,
+    category: "Network Automation",
+    title: "Ansible: Automated Network Device Backup",
+    description: "Backup running configurations from multiple Cisco devices using Ansible",
+    code: `---
+# backup_network_configs.yml
+- name: Backup Network Device Configurations
+  hosts: cisco_switches
+  gather_facts: no
+  connection: network_cli
+  
+  vars:
+    backup_dir: "./backups/{{ inventory_hostname }}"
+    timestamp: "{{ lookup('pipe', 'date +%Y%m%d_%H%M%S') }}"
+  
+  tasks:
+    - name: Create backup directory
+      file:
+        path: "{{ backup_dir }}"
+        state: directory
+        mode: '0755'
+      delegate_to: localhost
+    
+    - name: Backup running configuration
+      cisco.ios.ios_config:
+        backup: yes
+        backup_options:
+          filename: "{{ inventory_hostname }}_{{ timestamp }}.cfg"
+          dir_path: "{{ backup_dir }}"
+      register: backup_result
+    
+    - name: Display backup location
+      debug:
+        msg: "Configuration backed up to {{ backup_result.backup_path }}"
+    
+    - name: Backup startup configuration
+      cisco.ios.ios_command:
+        commands:
+          - show startup-config
+      register: startup_config
+    
+    - name: Save startup config to file
+      copy:
+        content: "{{ startup_config.stdout[0] }}"
+        dest: "{{ backup_dir }}/{{ inventory_hostname }}_startup_{{ timestamp }}.cfg"
+      delegate_to: localhost
+
+# Inventory file (hosts.ini)
+# [cisco_switches]
+# switch1 ansible_host=192.168.1.10
+# switch2 ansible_host=192.168.1.11
+# 
+# [cisco_switches:vars]
+# ansible_network_os=ios
+# ansible_user=admin
+# ansible_password=cisco123`,
+    tags: ["Ansible", "Network Backup", "Cisco IOS", "Configuration Management"]
+  },
+  {
+    id: 10,
+    category: "Network Automation",
+    title: "Ansible: VLAN Configuration Across Multiple Switches",
+    description: "Automate VLAN creation and port assignment on enterprise switches",
+    code: `---
+# configure_vlans.yml
+- name: Configure VLANs on Cisco Switches
+  hosts: cisco_switches
+  gather_facts: no
+  connection: network_cli
+  
+  vars:
+    vlans:
+      - { vlan_id: 10, name: "SALES", description: "Sales Department" }
+      - { vlan_id: 20, name: "ENGINEERING", description: "Engineering Team" }
+      - { vlan_id: 30, name: "MANAGEMENT", description: "Management Network" }
+      - { vlan_id: 99, name: "NATIVE_VLAN", description: "Native VLAN" }
+    
+    trunk_interfaces:
+      - GigabitEthernet0/1
+      - GigabitEthernet0/2
+    
+    access_ports:
+      - { interface: "GigabitEthernet0/3", vlan: 10 }
+      - { interface: "GigabitEthernet0/4", vlan: 20 }
+      - { interface: "GigabitEthernet0/5", vlan: 30 }
+  
+  tasks:
+    - name: Create VLANs
+      cisco.ios.ios_vlans:
+        config:
+          - vlan_id: "{{ item.vlan_id }}"
+            name: "{{ item.name }}"
+        state: merged
+      loop: "{{ vlans }}"
+    
+    - name: Configure trunk ports
+      cisco.ios.ios_l2_interfaces:
+        config:
+          - name: "{{ item }}"
+            mode: trunk
+            trunk:
+              allowed_vlans: "10,20,30,99"
+              native_vlan: 99
+        state: merged
+      loop: "{{ trunk_interfaces }}"
+    
+    - name: Configure access ports
+      cisco.ios.ios_l2_interfaces:
+        config:
+          - name: "{{ item.interface }}"
+            mode: access
+            access:
+              vlan: "{{ item.vlan }}"
+        state: merged
+      loop: "{{ access_ports }}"
+    
+    - name: Verify VLAN configuration
+      cisco.ios.ios_command:
+        commands:
+          - show vlan brief
+      register: vlan_output
+    
+    - name: Display VLAN configuration
+      debug:
+        var: vlan_output.stdout_lines`,
+    tags: ["Ansible", "VLAN", "Network Configuration", "Layer 2"]
+  },
+  {
+    id: 11,
+    category: "Network Automation",
+    title: "Ansible: Network Device Health Check & Monitoring",
+    description: "Automated health checks for routers and switches with alerting",
+    code: `---
+# network_health_check.yml
+- name: Network Device Health Check
+  hosts: all_network_devices
+  gather_facts: no
+  connection: network_cli
+  
+  vars:
+    cpu_threshold: 80
+    memory_threshold: 85
+    log_file: "./reports/health_check_{{ lookup('pipe', 'date +%Y%m%d') }}.log"
+  
+  tasks:
+    - name: Gather device facts
+      cisco.ios.ios_facts:
+        gather_subset:
+          - hardware
+          - interfaces
+      register: device_facts
+    
+    - name: Check CPU utilization
+      cisco.ios.ios_command:
+        commands:
+          - show processes cpu | include CPU
+      register: cpu_usage
+    
+    - name: Check memory utilization
+      cisco.ios.ios_command:
+        commands:
+          - show memory statistics | include Processor
+      register: memory_usage
+    
+    - name: Check interface status
+      cisco.ios.ios_command:
+        commands:
+          - show interfaces status
+      register: interface_status
+    
+    - name: Check for error counters
+      cisco.ios.ios_command:
+        commands:
+          - show interfaces | include error
+      register: interface_errors
+    
+    - name: Parse CPU usage
+      set_fact:
+        current_cpu: "{{ cpu_usage.stdout[0] | regex_search('([0-9]+)%', '\\\\1') | first }}"
+    
+    - name: Generate health report
+      template:
+        src: health_report.j2
+        dest: "{{ log_file }}"
+      delegate_to: localhost
+      vars:
+        hostname: "{{ inventory_hostname }}"
+        cpu: "{{ current_cpu }}"
+        uptime: "{{ device_facts.ansible_facts.ansible_net_uptime }}"
+        model: "{{ device_facts.ansible_facts.ansible_net_model }}"
+        version: "{{ device_facts.ansible_facts.ansible_net_version }}"
+    
+    - name: Alert if CPU threshold exceeded
+      debug:
+        msg: "WARNING: {{ inventory_hostname }} CPU usage is {{ current_cpu }}%"
+      when: current_cpu | int > cpu_threshold
+    
+    - name: Send email alert for critical issues
+      mail:
+        host: smtp.gmail.com
+        port: 587
+        username: "network-alerts@company.com"
+        password: "{{ email_password }}"
+        to: "network-team@company.com"
+        subject: "CRITICAL: {{ inventory_hostname }} Health Check Alert"
+        body: "Device {{ inventory_hostname }} has high CPU usage: {{ current_cpu }}%"
+      delegate_to: localhost
+      when: current_cpu | int > cpu_threshold`,
+    tags: ["Ansible", "Monitoring", "Health Check", "Network Operations"]
+  },
+  {
+    id: 12,
+    category: "Network Automation",
+    title: "Ansible: Bulk Interface Configuration & Standards",
+    description: "Standardize interface configurations across enterprise network",
+    code: `---
+# configure_interfaces.yml
+- name: Standardize Interface Configurations
+  hosts: cisco_switches
+  gather_facts: no
+  connection: network_cli
+  
+  vars:
+    # Interface naming standard
+    interface_descriptions:
+      - { interface: "GigabitEthernet0/1", description: "UPLINK_TO_CORE", speed: 1000 }
+      - { interface: "GigabitEthernet0/2", description: "TRUNK_TO_ACCESS_SWITCH", speed: 1000 }
+      - { interface: "GigabitEthernet0/10", description: "SERVER_PORT", speed: 1000 }
+    
+    # Security settings
+    port_security:
+      max_mac_addresses: 2
+      violation_mode: restrict
+      aging_time: 1440
+  
+  tasks:
+    - name: Configure interface descriptions
+      cisco.ios.ios_interfaces:
+        config:
+          - name: "{{ item.interface }}"
+            description: "{{ item.description }}"
+            enabled: true
+        state: merged
+      loop: "{{ interface_descriptions }}"
+    
+    - name: Configure interface speed and duplex
+      cisco.ios.ios_config:
+        lines:
+          - speed {{ item.speed }}
+          - duplex auto
+        parents: interface {{ item.interface }}
+      loop: "{{ interface_descriptions }}"
+    
+    - name: Enable port security on access ports
+      cisco.ios.ios_config:
+        lines:
+          - switchport mode access
+          - switchport port-security
+          - switchport port-security maximum {{ port_security.max_mac_addresses }}
+          - switchport port-security violation {{ port_security.violation_mode }}
+          - switchport port-security aging time {{ port_security.aging_time }}
+          - switchport port-security mac-address sticky
+        parents: interface {{ item.interface }}
+      loop: "{{ interface_descriptions }}"
+      when: "'SERVER' not in item.description"
+    
+    - name: Configure BPDU Guard on access ports
+      cisco.ios.ios_config:
+        lines:
+          - spanning-tree portfast
+          - spanning-tree bpduguard enable
+        parents: interface {{ item.interface }}
+      loop: "{{ interface_descriptions }}"
+      when: "'UPLINK' not in item.description and 'TRUNK' not in item.description"
+    
+    - name: Disable unused interfaces
+      cisco.ios.ios_config:
+        lines:
+          - shutdown
+          - description UNUSED_PORT
+        parents: interface {{ item }}
+      loop:
+        - GigabitEthernet0/20
+        - GigabitEthernet0/21
+        - GigabitEthernet0/22
+    
+    - name: Verify interface configuration
+      cisco.ios.ios_command:
+        commands:
+          - show running-config | section interface
+      register: interface_config
+    
+    - name: Save configuration
+      cisco.ios.ios_config:
+        save_when: always`,
+    tags: ["Ansible", "Interface Config", "Port Security", "Best Practices"]
   }
 ];
